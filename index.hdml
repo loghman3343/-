@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سیستم هوشمند بهار - نسخه جامع</title>
+    <style>
+        :root { --p: #2563eb; --s: #64748b; --d: #ef4444; --g: #10b981; }
+        body { font-family: Tahoma, sans-serif; background: #f1f5f9; margin: 0; padding: 20px; font-size: 14px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px -1px #0000001a; margin-bottom: 20px; }
+        
+        /* هدر و انتخاب بخش */
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        select, input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; }
+        
+        /* استایل جدول ماهانه */
+        .table-container { overflow-x: auto; border-radius: 8px; border: 1px solid #e2e8f0; }
+        table { width: 100%; border-collapse: collapse; background: white; white-space: nowrap; }
+        th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: center; }
+        th { background: #f8fafc; color: var(--s); font-weight: 600; }
+        td:first-child { position: sticky; right: 0; background: #fff; font-weight: bold; box-shadow: 2px 0 5px rgba(0,0,0,0.05); }
+
+        /* رنگ‌بندی شیفت‌ها */
+        .sh-m { background: #dcfce7; color: #166534; } /* صبح */
+        .sh-e { background: #fef9c3; color: #854d0e; } /* عصر */
+        .sh-n { background: #f3e8ff; color: #6b21a8; } /* شب */
+        .sh-off { background: #f1f5f9; color: #64748b; } /* آف */
+
+        .btn { cursor: pointer; border: none; padding: 10px 15px; border-radius: 8px; color: white; font-weight: bold; }
+        .btn-p { background: var(--p); }
+        .btn-g { background: var(--g); }
+        
+        .staff-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header class="card">
+        <h1>🏥 پنل هوشمند بیمارستان (پروژه بهار)</h1>
+        <div>
+            <label>انتخاب بخش: </label>
+            <select id="deptSelect" onchange="loadDeptData()">
+                <option value="emergency">اورژانس</option>
+                <option value="icu">آی‌سی‌یو (ICU)</option>
+                <option value="internal">داخلی</option>
+            </select>
+        </div>
+    </header>
+
+    <div class="card">
+        <h3>👥 مدیریت پرسنل و محدودیت‌ها</h3>
+        <div class="staff-form">
+            <input type="text" id="pName" placeholder="نام پرسنل">
+            <select id="pGender">
+                <option value="خانم">خانم</option>
+                <option value="آقا">آقا</option>
+            </select>
+            <input type="text" id="pConstraint" placeholder="محدودیت (مثلاً: 5-عصر باشد)">
+            <button class="btn btn-g" onclick="addStaff()">افزودن</button>
+        </div>
+        <div id="staffTags"></div>
+    </div>
+
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+            <h3>📅 برنامه ۳۰ روزه بخش</h3>
+            <button class="btn btn-p" onclick="generateSmartSchedule()">✨ تولید برنامه هوشمند</button>
+        </div>
+        <div class="table-container">
+            <table>
+                <thead><tr id="hRow"><th>نام پرسنل</th></tr></thead>
+                <tbody id="bRow"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentDept = 'emergency';
+    // ساختار ذخیره‌سازی داده‌ها برای هر بخش
+    let db = JSON.parse(localStorage.getItem('baharDB')) || {
+        emergency: { staff: [] },
+        icu: { staff: [] },
+        internal: { staff: [] }
+    };
+
+    function loadDeptData() {
+        currentDept = document.getElementById('deptSelect').value;
+        renderStaff();
+    }
+
+    function addStaff() {
+        const name = document.getElementById('pName').value;
+        const gender = document.getElementById('pGender').value;
+        if (!name) return;
+        
+        db[currentDept].staff.push({ name, gender, constraints: [] });
+        save();
+        renderStaff();
+        document.getElementById('pName').value = '';
+    }
+
+    function renderStaff() {
+        const div = document.getElementById('staffTags');
+        div.innerHTML = db[currentDept].staff.map((p, i) => `
+            <span style="display:inline-block; background:#eee; padding:5px 10px; border-radius:15px; margin:5px;">
+                ${p.name} (${p.gender}) <b onclick="removeStaff(${i})" style="color:red; cursor:pointer">×</b>
+            </span>
+        `).join('');
+    }
+
+    function removeStaff(i) {
+        db[currentDept].staff.splice(i, 1);
+        save();
+        renderStaff();
+    }
+
+    function save() { localStorage.setItem('baharDB', JSON.stringify(db)); }
+
+    function generateSmartSchedule() {
+        const staffList = db[currentDept].staff;
+        if (staffList.length === 0) return alert("ابتدا پرسنل را اضافه کنید.");
+
+        // هدر جدول
+        let hHtml = '<th>نام پرسنل</th>';
+        for (let i = 1; i <= 30; i++) hHtml += `<th>${i}</th>`;
+        document.getElementById('hRow').innerHTML = hHtml;
+
+        // بدنه جدول
+        let bHtml = '';
+        const types = [
+            {id:'m', l:'ص', c:'sh-m'}, {id:'e', l:'ع', c:'sh-e'}, 
+            {id:'n', l:'ش', c:'sh-n'}, {id:'off', l:'-', c:'sh-off'}
+        ];
+
+        staffList.forEach(p => {
+            bHtml += `<tr><td>${p.name}</td>`;
+            let last = '';
+            for (let d = 1; d <= 30; d++) {
+                let options = [...types];
+                if (last === 'n') options = options.filter(o => o.id !== 'm'); // قانون استراحت
+                
+                const pick = options[Math.floor(Math.random() * options.length)];
+                last = pick.id;
+                bHtml += `<td class="${pick.c}">${pick.l}</td>`;
+            }
+            bHtml += `</tr>`;
+        });
+        document.getElementById('bRow').innerHTML = bHtml;
+    }
+
+    renderStaff();
+</script>
+</body>
+</html>
